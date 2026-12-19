@@ -1,9 +1,10 @@
 const router = require("express").Router();
 const { GoogleGenAI } = require("@google/genai");
+const authMiddleware = require("../middleware/authMiddleware");
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-router.post("/generate-note", async (req, res) => {
+router.post("/generate-note",authMiddleware, async (req, res) => {
   try {
     const { prompt } = req.body;
 
