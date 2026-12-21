@@ -119,4 +119,82 @@ ${cleanContent}`;
   }
 });
 
+const TONE_INSTRUCTIONS = {
+  professional:
+    "Use a clear, polite, well-structured professional tone suitable for work, emails, or documentation.",
+  casual:
+    "Use a friendly, relaxed, natural conversational tone while keeping the writing clean and easy to read.",
+  concise:
+    "Make the note brief, direct, and easy to scan—remove filler words and repetition without losing important facts.",
+};
+
+router.post("/polish", async (req, res) => {
+  try {
+    const cleanContent =
+      typeof req.body?.content === "string" ? req.body.content.trim() : "";
+
+    const rawTone =
+      typeof req.body?.tone === "string"
+        ? req.body.tone.trim().toLowerCase()
+        : "professional";
+
+    const selectedTone = Object.prototype.hasOwnProperty.call(
+      TONE_INSTRUCTIONS,
+      rawTone,
+    )
+      ? rawTone
+      : "professional";
+
+    if (cleanContent.length < 10) {
+      return res.status(400).json({
+        msg: "Note content is too short to polish (minimum 10 characters).",
+      });
+    }
+
+    const prompt = `You are a careful editor for a note-taking app called NoteNex.
+Fix grammar, spelling, punctuation, and sentence flow in the following note.
+Keep the EXACT same language as the original note (Sinhala or English—do not translate).
+Preserve all original facts, names, dates, numbers, and core meaning.
+Rewrite using plain text formatting (line breaks and simple "-" bullets if helpful). Do not use Markdown bold (**) or headings (#).
+
+Requested tone (${selectedTone}):
+${TONE_INSTRUCTIONS[selectedTone]}
+
+Also return 2 to 4 very short bullet points describing the main improvements you made (in the same language as the note).
+
+Original note:
+${cleanContent}`;
+
+    const parsed = await generateStructuredJson(prompt, {
+      type: Type.OBJECT,
+      properties: {
+        polishedContent: { type: Type.STRING },
+        changes: {
+          type: Type.ARRAY,
+          items: { type: Type.STRING },
+        },
+      },
+      required: ["polishedContent", "changes"],
+    });
+
+    const polishedContent =
+      typeof parsed.polishedContent === "string" &&
+      parsed.polishedContent.trim()
+        ? parsed.polishedContent.trim()
+        : cleanContent;
+
+    const changes = Array.isArray(parsed.changes)
+      ? parsed.changes.filter((item) => typeof item === "string" && item.trim())
+      : [];
+
+    return res.json({ polishedContent, changes });
+  } catch (error) {
+    console.error("AI Polish Error:", error);
+    return res.status(500).json({
+      msg: "Failed to polish note. Please try again.",
+    });
+  }
+});
+
+
 module.exports = router;
